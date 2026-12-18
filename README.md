@@ -29,7 +29,7 @@ Same setup as the sales board (`lewis-sales-board`): its own repo, its own Netli
 ## Setup
 
 ### 1. Deploy to Netlify
-Connect this repo to its own Netlify site (Add new site › Import an existing project › GitHub › `lfs-tech-board`). Pushes to `main` deploy automatically, and no build command is needed.
+This repo deploys to the Netlify project `lfs-techboard` (team Lewis Automotive): Project configuration › Build & deploy › Link repository › GitHub › `lewis306-dot/lfs-tech-board`, branch `main`. Pushes to `main` deploy automatically, and no build command is needed.
 
 ### 2. Add Netlify environment variables
 Site configuration › Environment variables:
@@ -44,19 +44,19 @@ Redeploy after adding them.
 ### 3. Point the TVs at the board
 
 ```
-https://YOUR-BOARD-SITE.netlify.app/?key=BOARD_VIEW_KEY
+https://lfs-techboard.netlify.app/?key=BOARD_VIEW_KEY
 ```
 
 ## What Muse sends
 
-**From a browser:** open `https://YOUR-BOARD-SITE.netlify.app/upload.html`, enter the upload token, choose the workbook (or paste JSON) and click Upload. The page shows the week, the number of techs and teams, the week's hours and any warnings.
+**From a browser:** open `https://lfs-techboard.netlify.app/upload.html`, enter the upload token, choose the workbook (or paste JSON) and click Upload. The page shows the week, the number of techs and teams, the week's hours and any warnings.
 
 **Straight to the endpoint:** use either option below. Both need the same token.
 
 **A. The workbook (same file as today)**
 
 ```bash
-curl -X POST "https://<site>.netlify.app/api/ingest" \
+curl -X POST "https://lfs-techboard.netlify.app/api/ingest" \
   -H "Authorization: Bearer $INGEST_TOKEN" \
   -H "Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" \
   --data-binary @lewis-ford-tech-hours-dashboard.xlsx
