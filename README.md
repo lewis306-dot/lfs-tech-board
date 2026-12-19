@@ -17,10 +17,10 @@ Same setup as the sales board (`lewis-sales-board`): its own repo, its own Netli
 
 | Path | What it does |
 |---|---|
-| `public/index.html` | The board. Loads `/api/board`, checks for new data every 5 minutes, and redraws when it changes. Goals and closed days are in the `CONFIG` block at the top of the script. |
+| `public/index.html` | The board. Loads `/api/board`, checks for new data every 5 minutes, and redraws when it changes. Picks the week by the shop's clock (see *Which week is on screen*). Goals, closed days and the Monday switch time are in the `CONFIG` block at the top of the script. |
 | `public/upload.html` | Browser upload page for Muse or a person: token, workbook or JSON, then the result. |
-| `netlify/functions/ingest.mjs` | `POST /api/ingest`. Takes the workbook (raw bytes or multipart field `file`) or board JSON, then parses, checks and saves it. Keeps every upload under `history/`. |
-| `netlify/functions/board.mjs` | `GET /api/board` returns the latest data. `GET /api/status` returns when the last upload came in, how old it is, and any parser warnings. |
+| `netlify/functions/ingest.mjs` | `POST /api/ingest`. Takes the workbook (raw bytes or multipart field `file`) or board JSON, then parses, checks and saves it: as `latest`, as `weeks/<Monday>` (the newest upload for that week) and under `history/`. |
+| `netlify/functions/board.mjs` | `GET /api/board` returns the latest upload plus `weeks`, the three most recent weeks. `GET /api/status` returns when the last upload came in, how old it is, and any parser warnings. |
 | `netlify/lib/handlers.mjs` | The logic behind both endpoints. |
 | `netlify/lib/parse-workbook.mjs` | Reads the workbook's Dashboard sheet: the week from the title line, the Main block (teams and solos) and the Express block, with columns found by header name. |
 | `netlify/lib/clean.mjs` | Checks every upload and keeps only what the board shows. |
@@ -91,6 +91,14 @@ The workbook has to keep the current layout of its Dashboard sheet:
 - `mtd` is Tekion month-to-date flagged hours. `asOf` is optional; without it the upload time is used.
 
 **What comes back:** `200 {"ok":true,"weekStart":"2026-12-14","rows":20,"weekHours":426.3,"warnings":[…]}`. On failure: `401` bad token, `415` not an xlsx, `400`/`422` with the reason.
+
+## Which week is on screen
+
+The board follows the shop's clock (Central time). From Monday at 3 PM until the next Monday at 3 PM it shows that week live. Before 3 PM on Monday it shows last week as a **recap**: final ranks, "short" instead of "to goal", whether the shop made its goal, and how many techs hit goal or super star.
+
+- The site keeps the newest upload for each week, so uploads for the new week on Monday morning don't replace last week's recap.
+- If 3 PM Monday comes before the new week's first upload, the board switches anyway and shows the roster with blank days ("New week · no hours posted yet").
+- To change the switch, edit `CONFIG.week` (`timeZone`, `switchHour`).
 
 ## Goals and closed days
 

@@ -186,9 +186,12 @@ const CONFIG = {
   closed: { "2026-12-24":"Christmas Eve", "2026-12-25":"Christmas", "2027-01-01":"New Year's Day" },
   // Footer note about Tekion's December MTD, shown for weeks starting on or before "until"
   mtdNote: { text:"MTD includes hours migrated at go-live", until:"2026-12-31" },
+  // The board shows a week from its Monday at 3 PM until the next Monday at 3 PM, by the shop's clock.
+  // Before 3 PM on Monday it shows last week as a recap.
+  week: { timeZone:"America/Chicago", switchHour:15 },
   days: ["Mon","Tue","Wed","Thu","Fri","Sat"]
 };
-// Netlify: the board reads /api/board (the latest upload saved by the ingest function) and re-checks every few minutes.
+// Netlify: the board reads /api/board (the most recent weeks saved by the ingest function) and re-checks every few minutes.
 // Standalone file: data can be inlined as window.__INLINE_DATA__ and no fetching happens.
 const VIEW_KEY = new URLSearchParams(location.search).get("key");
 const FEED = { url:"/api/board" + (VIEW_KEY ? "?key=" + encodeURIComponent(VIEW_KEY) : ""), pollMinutes:5, staleHours:26, oldHours:50 };
@@ -207,11 +210,26 @@ const pad = n => String(n).padStart(2,"0");
 const md = dt => dt.toLocaleDateString("en-US",{month:"short",day:"numeric"});
 const DAYS = CONFIG.days, GOAL = CONFIG.goals;
 const weekdays = DAYS.length - 1; // goals and colours count Mon–Fri; Saturday stays plain
+const iso = d => `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`;
+const hourLabel = h => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
 
-let DATA = null, THROUGH = null;
+// Which week belongs on screen right now, by the shop's clock (CONFIG.week)
+function viewNow() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone:CONFIG.week.timeZone, year:"numeric", month:"numeric", day:"numeric", hour:"numeric", hourCycle:"h23", weekday:"short" })
+    .formatToParts(new Date()).map(x => [x.type, x.value]));
+  const sinceMon = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].indexOf(p.weekday);
+  const monday = new Date(Date.UTC(+p.year, +p.month-1, +p.day - sinceMon));
+  const recap = sinceMon === 0 && +p.hour < CONFIG.week.switchHour;
+  const shown = new Date(monday); if (recap) shown.setUTCDate(shown.getUTCDate() - 7);
+  return { weekStart:iso(shown), thisMonday:iso(monday), recap };
+}
 
-function render(data) {
+let DATA = null, THROUGH = null, MODE = "current", WEEKS = {}, SHOWN = "";
+const INLINE = !!window.__INLINE_DATA__;
+
+function render(data, mode = "current") {
   const MAIN = data.main || [], EXPRESS = data.express || [];
+  const recap = mode === "recap", empty = mode === "empty";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data.weekStart || "")) throw new Error("the upload has no week start date");
 
   // Dates of this week, which of them are closed, and the weekly goals cut to the open weekdays
@@ -233,6 +251,7 @@ function render(data) {
     return s;
   };
   const main = rankIt(MAIN), xp = rankIt(EXPRESS);
+  const anyHours = [...main, ...xp].some(t => Math.abs(t.wk) > 1e-9);   // no hours yet: no ranks
   const hasMtd = [...MAIN, ...EXPRESS].flatMap(crew).some(m => m.mtd != null);
 
   const cell = (t,v,i) => {
@@ -243,7 +262,7 @@ function render(data) {
   };
   const goalCell = (hrs,[g,s]) => {
     const k = tier(hrs,[g,s]);
-    const lab = k==="st" ? `<span class="tag st">Super star</span>` : k==="at" ? `<span class="tag at">At goal</span>` : `<span><b>${f1(g-hrs)}</b> to goal</span>`;
+    const lab = k==="st" ? `<span class="tag st">Super star</span>` : k==="at" ? `<span class="tag at">At goal</span>` : `<span><b>${f1(g-hrs)}</b> ${recap ? "short" : "to goal"}</span>`;
     return `<div class="lab">${lab}</div>
       <div class="bar"><i class="${k}" style="width:${Math.max(0,Math.min(100,hrs/s*100)).toFixed(1)}%"></i><span class="tk" style="left:${(g/s*100).toFixed(1)}%"></span></div>`;
   };
@@ -257,8 +276,8 @@ function render(data) {
     `<div class="hd">#</div><div class="hd l">Technician</div>` +
     DAYS.map((d,i)=>`<div class="hd${closed[i] ? " x" : ""}">${d}</div>`).join("") +
     `<div class="hd r">Week</div><div class="hd r">MTD</div><div class="hd l" style="padding-left:14px">Goal · Mon–Fri</div>` +
-    main.map(t=>`<div class="row${t.rk<=3?" top":""}">
-      <div class="rk">${t.rk}</div>
+    main.map(t=>`<div class="row${anyHours && t.rk<=3?" top":""}">
+      <div class="rk">${anyHours ? t.rk : "–"}</div>
       <div class="nm">${esc(t.n)}${t.with?.length?`<small>incl. ${esc(and(t.with.map(m=>m.n)))}</small>`:""}</div>
       ${t.days.map((v,i)=>cell(t,v,i)).join("")}
       ${wkCell(t,G.main)}
@@ -267,8 +286,8 @@ function render(data) {
     </div>`).join("")
     : `<div class="msg">No main shop rows in the latest upload.</div>`;
 
-  $("xpBoard").innerHTML = xp.map(t=>`<div class="row${t.rk===1?" top":""}">
-      <div class="rk">${t.rk}</div><div class="nm">${esc(t.n)}</div>
+  $("xpBoard").innerHTML = xp.map(t=>`<div class="row${anyHours && t.rk===1?" top":""}">
+      <div class="rk">${anyHours ? t.rk : "–"}</div><div class="nm">${esc(t.n)}</div>
       ${wkCell(t,G.express)}${mtCell(t,true)}<div class="gl">${goalCell(t.mf,G.express)}</div>
     </div>`).join("");
 
@@ -287,14 +306,22 @@ function render(data) {
   const goalSpan = openDays < weekdays ? `${openDays} open days` : "Mon – Fri";
   const bestTier = bestI >= 0 && bestI < weekdays ? tier(shopDay[bestI],GOAL.shopDay) : "";
 
-  $("kpis").innerHTML = [
-    {l:"Shop hours this week", v:f1(shopWk), s: last >= 0 ? `${DAYS[0]} – ${DAYS[last]}${last < DAYS.length-1 ? " so far" : ""}` : "No hours yet", hi:true},
-    {l:"Month to date", v: hasMtd ? f1(shopMtd) : "–", s: hasMtd ? `${data.mtdLabel || "This month"} · from Tekion` : "Not in this upload"},
-    shopMF < sg ? {l:"Hours to shop goal", v:f1(sg-shopMF), s:`Goal ${fg(sg)} · ${goalSpan}`}
-                : {l:"Over shop goal by", v:f1(shopMF-sg), s:shopMF >= ss ? "Super star week" : `Goal ${fg(sg)} · ${goalSpan}`},
-    bestI >= 0 ? {l:"Best day", v:f1(shopDay[bestI]), s:`${DAYS[bestI]}${bestTier==="st" ? " · super star day" : bestTier==="at" ? " · at goal" : ""}`}
-               : {l:"Best day", v:"–", s:"No hours yet"}
-  ].map(k=>`<div class="kpi${k.hi?" hi":""}"><div class="l">${k.l}</div><div class="big">${k.v}</div><div class="s">${k.s}</div></div>`).join("");
+  const span = last > 0 ? `${DAYS[0]} – ${DAYS[last]}` : DAYS[0];
+  const goalTile = shopMF < sg ? {l: recap ? "Short of shop goal" : "Hours to shop goal", v:f1(sg-shopMF), s:`Goal ${fg(sg)} · ${goalSpan}`}
+                               : {l:"Over shop goal by", v:f1(shopMF-sg), s:shopMF >= ss ? "Super star week" : `Goal ${fg(sg)} · ${goalSpan}`};
+  const bestTile = bestI >= 0 ? {l:"Best day", v:f1(shopDay[bestI]), s:`${DAYS[bestI]}${bestTier==="st" ? " · super star day" : bestTier==="at" ? " · at goal" : ""}`}
+                              : {l:"Best day", v:"–", s:"No hours yet"};
+  const atGoal = main.filter(t=>tier(t.mf,G.main)!=="lo").length + xp.filter(t=>tier(t.mf,G.express)!=="lo").length;
+  const stars = main.filter(t=>tier(t.mf,G.main)==="st").length + xp.filter(t=>tier(t.mf,G.express)==="st").length;
+  $("kpis").innerHTML = (recap ? [
+    {l:"Shop hours last week", v:f1(shopWk), s: last >= 0 ? span : "No hours", hi:true},
+    goalTile, bestTile,
+    {l:"At goal or better", v:String(atGoal), s:`of ${main.length + xp.length}${stars ? ` · ${stars} super star${stars > 1 ? "s" : ""}` : ""}`}
+  ] : [
+    {l:"Shop hours this week", v:f1(shopWk), s: last >= 0 ? `${span}${last < DAYS.length-1 ? " so far" : ""}` : "No hours yet", hi:true},
+    {l:"Month to date", v: hasMtd ? f1(shopMtd) : "–", s: hasMtd ? `${data.mtdLabel || "This month"} · from Tekion` : empty ? "Waiting for this week’s first upload" : "Not in this upload"},
+    goalTile, bestTile
+  ]).map(k=>`<div class="kpi${k.hi?" hi":""}"><div class="l">${k.l}</div><div class="big">${k.v}</div><div class="s">${k.s}</div></div>`).join("");
 
   const dMax = Math.max(...shown, GOAL.shopDay[1]);
   $("days").innerHTML = shopDay.map((v,i)=> v==null
@@ -308,15 +335,17 @@ function render(data) {
   $("dayNote").textContent = `Goal ${GOAL.shopDay[0]} · super star ${GOAL.shopDay[1]}`;
 
   const leads = main.filter(t=>t.rk===1 && t.wk > 1e-9);
-  $("headline").innerHTML = leads.length
-    ? `${leads.map(t=>`<b>${esc(cap(t.n))}</b>`).join(" and ")} ${leads.length>1?"lead":"leads"} the shop with ${f1(leads[0].wk)} hours this week`
-    : "Technician flagged hours";
+  const who = leads.map(t=>`<b>${esc(cap(t.n))}</b>`).join(" and ");
+  $("headline").innerHTML = empty ? "New week · no hours posted yet"
+    : !leads.length ? "Technician flagged hours"
+    : recap ? `${who} finished last week on top with ${f1(leads[0].wk)} hours`
+    : `${who} ${leads.length>1?"lead":"leads"} the shop with ${f1(leads[0].wk)} hours this week`;
   const holidays = closed.filter(Boolean);
-  $("wk").textContent = ` · Week of ${weekLabel}` + (holidays.length ? ` · Closed ${and(holidays)}` : "");
+  $("wk").textContent = ` · Week of ${weekLabel}` + (recap ? " · Recap" : "") + (holidays.length ? ` · Closed ${and(holidays)}` : "");
   $("note").textContent = `Gold = super star · Green = at goal · Red = under goal · Days: goal ${GOAL.mainDay[0]}, super star ${GOAL.mainDay[1]}` +
     (hasMtd && CONFIG.mtdNote && data.weekStart <= CONFIG.mtdNote.until ? ` · ${CONFIG.mtdNote.text}` : "");
   THROUGH = last >= 0 ? `${DAYS[last]} ${dates[last].getMonth()+1}/${dates[last].getDate()}` : null;
-  DATA = data;
+  DATA = data; MODE = mode;
   freshness();
 }
 
@@ -324,6 +353,10 @@ function render(data) {
 function freshness(){
   const el = $("upd"), txt = $("updated");
   if (!DATA) return;
+  el.classList.remove("wait","stale","old");
+  if (MODE === "recap") { txt.textContent = `Last week’s recap · this week’s board starts at ${hourLabel(CONFIG.week.switchHour)}`; return; }
+  if (MODE === "empty") { el.classList.add("wait"); txt.textContent = "Waiting for this week’s first upload"; return; }
+  if (INLINE) { txt.textContent = "Snapshot" + (THROUGH ? ` · hours through ${THROUGH}` : ""); return; }
   const ref = DATA.asOf || DATA.receivedAt;   // age of the data itself, not of the upload
   const t = ref ? new Date(ref) : null;
   const hrs = t ? (Date.now()-t.getTime())/36e5 : 0;
@@ -338,18 +371,30 @@ function showMsg(text){
   $("updated").textContent = "Waiting for data";
 }
 
-let lastStamp = null;
+// Pick the week for the clock (see CONFIG.week) and draw it if anything changed.
+// Last week shows as a recap until 3 PM Monday; a week with no upload yet shows the roster with blank days.
+const blank = (src, weekStart) => {
+  const b = p => ({ n:p.n, d:DAYS.map(() => null), mtd:null });
+  return { weekStart, mtdLabel:null, main:(src.main || []).map(t => ({ ...b(t), ...(t.with?.length ? { with:t.with.map(b) } : {}) })), express:(src.express || []).map(b) };
+};
+function show(){
+  const have = Object.keys(WEEKS).filter(w => /^\d{4}-\d{2}-\d{2}$/.test(w)).sort();
+  if (!have.length) return;
+  const v = viewNow();
+  let ws = v.weekStart, mode = v.recap ? "recap" : "current";
+  if (v.recap && !WEEKS[ws]) { ws = v.thisMonday; mode = "current"; }   // nothing to recap: show this week
+  let data = WEEKS[ws];
+  if (!data) { data = blank(WEEKS[have.filter(w => w < ws).pop() || have[have.length-1]], ws); mode = "empty"; }
+  const sig = [mode, ws, data.receivedAt, data.asOf].join("|");
+  if (sig === SHOWN) return;
+  try { render(data, mode); SHOWN = sig; } catch (err) { if (!DATA) showMsg("The latest upload couldn’t be shown: " + err.message + "."); }
+}
+
 async function getJSON(u){ const r = await fetch(u+(u.includes("?")?"&":"?")+"t="+Date.now(),{cache:"no-store"}); if(!r.ok) throw new Error(r.status); return r.json(); }
 async function poll(){
   try{
     const d = await getJSON(FEED.url);
-    if (d && d.main) {
-      const stamp = d.receivedAt || d.asOf;
-      if (stamp !== lastStamp) {
-        lastStamp = stamp;
-        try { render(d); } catch (err) { if (!DATA) showMsg("The latest upload couldn’t be shown: " + err.message + "."); }
-      }
-    }
+    if (d && (d.weeks || d.main)) { WEEKS = d.weeks && Object.keys(d.weeks).length ? d.weeks : { [d.weekStart]: d }; show(); }
   }catch(e){
     if (!DATA) showMsg(String(e.message)==="401" ? (VIEW_KEY ? "This board link’s key doesn’t match the site’s BOARD_VIEW_KEY." : "This board link is missing its view key. Add ?key=… to the end of the address.") : "Waiting for the first data upload…");
   }
@@ -363,8 +408,9 @@ const tick = () => {
 };
 tick(); setInterval(tick, 15000);
 
-if (window.__INLINE_DATA__) { render(window.__INLINE_DATA__); setInterval(freshness, 60000); }
+if (INLINE) { const d = window.__INLINE_DATA__; WEEKS = d.weeks || { [d.weekStart]: d }; show(); }
 else { poll(); setInterval(poll, FEED.pollMinutes*60000); }
+setInterval(() => { show(); freshness(); }, 30000);   // flips to the new week at 3 PM Monday without a reload
 
 // Reload once a day at 4 AM so the TVs pick up any change to this page
 const now = new Date(), next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (now.getHours() >= 4 ? 1 : 0), 4, 0, 0);

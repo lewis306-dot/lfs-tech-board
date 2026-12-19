@@ -6,6 +6,7 @@ import { same, json } from './auth.mjs';
 const MAX_BYTES = 10 * 1024 * 1024;
 export const STORE_NAME = 'lfs-tech-board';
 export const STALE_MINUTES = 26 * 60; // /api/status reports ok:false once the data is older than this
+const KEEP_WEEKS = 3;                  // weeks sent to the board (this week, last week for the recap, one spare)
 
 // POST /api/ingest
 export async function ingest(req, store, token) {
@@ -39,6 +40,7 @@ export async function ingest(req, store, token) {
     }
     const data = clean(feed);
     await store.setJSON('latest', data);
+    await store.setJSON(`weeks/${data.weekStart}`, data);   // newest upload for each week, kept for the Monday recap
     await store.setJSON(`history/${receivedAt}`, data);
     const all = [...data.main, ...data.express].flatMap(t => [t, ...(t.with || [])]);
     const weekHours = Math.round(all.reduce((a, p) => a + p.d.reduce((x, y) => x + (y || 0), 0), 0) * 100) / 100;
@@ -59,5 +61,14 @@ export async function board(req, store, viewKey) {
     return json({ ok: ageMinutes <= STALE_MINUTES, receivedAt: latest.receivedAt, asOf: latest.asOf, weekStart: latest.weekStart, ageMinutes, source: latest.source, warnings: latest.warnings });
   }
   if (!latest) return json({ error: 'No upload yet.' }, 404);
-  return json(latest);
+  // The board shows last week as a recap until Monday 3 PM, so it gets the most recent weeks, not only the latest upload
+  const weeks = { [latest.weekStart]: latest };
+  try {
+    const { blobs } = await store.list({ prefix: 'weeks/' });
+    for (const key of blobs.map(b => b.key).sort().slice(-KEEP_WEEKS)) {
+      const w = await store.get(key, { type: 'json' });
+      if (w?.weekStart) weeks[w.weekStart] = w;
+    }
+  } catch { /* the latest upload alone still draws the board */ }
+  return json({ ...latest, weeks });
 }
