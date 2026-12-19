@@ -39,6 +39,11 @@ export async function ingest(req, store, token) {
       feed = await parseWorkbook(buf, { receivedAt });
     }
     const data = clean(feed);
+    // Keep the outgoing week if it was only ever saved as "latest" (uploads from before weeks/ existed)
+    const prev = await store.get('latest', { type: 'json' });
+    if (prev?.weekStart && prev.weekStart !== data.weekStart && !(await store.get(`weeks/${prev.weekStart}`, { type: 'json' }))) {
+      await store.setJSON(`weeks/${prev.weekStart}`, prev);
+    }
     await store.setJSON('latest', data);
     await store.setJSON(`weeks/${data.weekStart}`, data);   // newest upload for each week, kept for the Monday recap
     await store.setJSON(`history/${receivedAt}`, data);
