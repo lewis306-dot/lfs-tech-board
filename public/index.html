@@ -89,6 +89,58 @@ footer .upd i{width:10px;height:10px;border-radius:50%;background:var(--lime)}
 footer .upd.stale{color:var(--yel)} footer .upd.stale i{background:var(--yel)}
 footer .upd.old{color:var(--red)} footer .upd.old i{background:var(--red)}
 footer .upd.wait i{background:var(--faint)}
+
+/* ===== Phone: stack the board vertically at full width. The TV layout above is untouched. ===== */
+html.phone,html.phone body{height:auto;overflow:visible}
+html.phone body{overflow-x:hidden}
+.phone #stage{position:static;width:auto;height:auto;transform:none!important;display:flex;flex-direction:column;gap:14px;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.phone header{order:-2;flex-direction:column;align-items:flex-start;gap:6px;padding-bottom:12px}
+.phone header .kick{font-size:13px;margin-bottom:2px}
+.phone header h1{font-size:26px;line-height:1.15}
+.phone .clock{display:none}
+.phone main,.phone .side{display:contents}
+.phone .kpis{order:-1;gap:10px}
+.phone .card{padding:14px;border-radius:14px}
+.phone .card h2{font-size:20px;flex-wrap:wrap;white-space:normal;gap:2px 10px;margin-bottom:6px}
+.phone .card h2 small{font-size:13px}
+.phone .kpi{padding:10px 14px;border-radius:12px}
+.phone .kpi .l{font-size:13px}
+.phone .kpi .big{font-size:30px;margin-top:2px}
+.phone .kpi .s{font-size:12px;margin-top:2px}
+.phone .board,.phone .xp{display:block}
+.phone .board .hd{display:none}
+.phone .row{display:grid;column-gap:5px;row-gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+.phone .row:last-child{border-bottom:0}
+.phone .row>div,.phone .xp .row>div{height:auto;border-bottom:0}
+.phone .rk{grid-column:1;grid-row:1/span 3;font-size:22px;align-items:flex-start;padding-top:2px}
+.phone .board .row{grid-template-columns:28px repeat(6,minmax(0,1fr)) 72px}
+.phone .board .nm{grid-column:2/8;grid-row:1;font-size:20px}
+.phone .nm small{font-size:12px}
+.phone .board .wk{grid-column:8;grid-row:1;font-size:24px}
+.phone .board .dy{grid-row:2;flex-direction:column;align-items:stretch;gap:2px}
+.phone .dy::before{content:attr(data-d);font-size:10px;color:var(--faint);text-align:center}
+.phone .dy span{font-size:14px;padding:4px 0;border-radius:6px}
+.phone .dy span.x{font-size:10px;padding:6px 0}
+.phone .board .mt{grid-column:8;grid-row:2;font-size:15px}
+.phone .board .mt::before{content:"MTD";font:600 10px Inter,sans-serif;color:var(--dim);margin-right:4px}
+.phone .board .gl{grid-column:2/9;grid-row:3;padding-left:0;gap:5px}
+.phone .gl .lab{font-size:13px}
+.phone .tag{font-size:12px;padding:1px 6px}
+.phone .bar{height:8px}
+.phone .bar .tk{top:-3px;bottom:-3px}
+.phone .xp .row{grid-template-columns:28px minmax(0,1fr) auto auto}
+.phone .xp .rk{grid-row:1/span 2}
+.phone .xp .nm{grid-column:2;grid-row:1;font-size:20px}
+.phone .xp .wk{grid-column:3;grid-row:1;font-size:24px}
+.phone .xp .mt{grid-column:4;grid-row:1;font-size:15px}
+.phone .xp .gl{grid-column:2/5;grid-row:2;padding-left:0;gap:5px}
+.phone .days{flex:none;height:118px;gap:8px}
+.phone .days .v{font-size:15px;margin-bottom:4px}
+.phone .days .x .v{font-size:11px}
+.phone .days .n{font-size:12px;margin-top:4px}
+.phone .msg{font-size:18px;padding:30px 10px}
+.phone footer{flex-direction:column;align-items:flex-start;gap:6px;font-size:12px}
+.phone footer #note{white-space:normal;overflow:visible}
 </style>
 </head>
 <body>
@@ -184,10 +236,10 @@ function render(data) {
   const hasMtd = [...MAIN, ...EXPRESS].flatMap(crew).some(m => m.mtd != null);
 
   const cell = (t,v,i) => {
-    if (v==null) return `<div class="dy">${closed[i] ? `<span class="x">Closed</span>` : `<span class="e">–</span>`}</div>`;
+    if (v==null) return `<div class="dy" data-d="${DAYS[i]}">${closed[i] ? `<span class="x">Closed</span>` : `<span class="e">–</span>`}</div>`;
     const parts = crew(t).filter(m=>m.d?.[i]!=null);
     const tip = parts.length > 1 ? parts.map(m=>`${cap(m.n)} ${f2(m.d[i])}`).join(" + ") : `${f2(v)} hrs`;
-    return `<div class="dy" title="${esc(DAYS[i] + ": " + tip)}"><span class="${i < weekdays && !closed[i] ? tier(v,GOAL.mainDay) : ""}">${f1(v)}</span></div>`;
+    return `<div class="dy" data-d="${DAYS[i]}" title="${esc(DAYS[i] + ": " + tip)}"><span class="${i < weekdays && !closed[i] ? tier(v,GOAL.mainDay) : ""}">${f1(v)}</span></div>`;
   };
   const goalCell = (hrs,[g,s]) => {
     const k = tier(hrs,[g,s]);
@@ -319,11 +371,16 @@ const now = new Date(), next = new Date(now.getFullYear(), now.getMonth(), now.g
 setTimeout(() => location.reload(), next - now);
 
 const st = $("stage");
+// Phones and other small screens get the stacked layout; TVs get the 1920×1080 board scaled to fit
+const PHONE = matchMedia("(max-width: 900px), (max-height: 500px)");
 const fit = () => {
+  const phone = PHONE.matches;
+  document.documentElement.classList.toggle("phone", phone);
+  if (phone) { st.style.transform = ""; return; }
   const s = Math.min(innerWidth/1920, innerHeight/1080);
   st.style.transform = `translate(-50%,-50%) scale(${s})`;
 };
-const ro = new ResizeObserver(fit); ro.observe(document.documentElement); fit();
+const ro = new ResizeObserver(fit); ro.observe(document.documentElement); PHONE.addEventListener("change", fit); fit();
 }
 </script>
 </body>
