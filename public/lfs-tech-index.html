@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>LFS technician hours board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#000;--deep:#111;--panel:#1c1c1c;--line:rgba(255,255,255,.12);--ink:#fff;--dim:rgba(255,255,255,.62);--faint:rgba(255,255,255,.28);--lime:#22c55e;--yel:#facc15;--red:#ef4444}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+body{color:var(--ink);font:500 22px/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,.big{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;background:var(--bg);transform-origin:center;padding:36px 44px 30px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:24px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid var(--line);padding-bottom:20px}
+header .kick{font-size:24px;color:var(--lime);font-weight:600;margin-bottom:8px}
+header h1{font-size:60px}
+header h1 b{color:var(--lime);font-weight:800}
+.clock{text-align:right}
+.clock .t{font:700 64px/1 "Inter Tight",sans-serif}
+.clock .d{font-size:24px;color:var(--dim);margin-top:6px}
+
+main{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:32px;min-height:0}
+.card{background:var(--deep);border-radius:18px;padding:20px 26px;display:flex;flex-direction:column;min-height:0}
+.card h2{font-size:30px;display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:12px;white-space:nowrap}
+.card h2 small{font:500 20px Inter,sans-serif;color:var(--dim)}
+.board{display:grid;grid-template-columns:50px 170px repeat(6,minmax(0,1fr)) 100px 92px 210px;column-gap:8px;align-items:center}
+.hd{font-size:18px;color:var(--dim);font-weight:600;padding-bottom:10px;border-bottom:1px solid var(--line);text-align:center}
+.hd.l{text-align:left}.hd.r{text-align:right}.hd.x{color:var(--faint)}
+.row{display:contents}
+.row>div{height:46px;display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.rk{font:800 32px "Inter Tight",sans-serif;color:var(--dim);justify-content:center}
+.row.top .rk{color:var(--lime)}
+.nm{font:700 28px/1 "Inter Tight",sans-serif;letter-spacing:.01em;flex-direction:column;align-items:flex-start!important;justify-content:center;white-space:nowrap}
+.nm small{font:500 15px/1.1 Inter,sans-serif;color:var(--dim);letter-spacing:0;margin-top:3px}
+.dy{justify-content:center}
+.dy span{display:block;width:100%;text-align:center;border-radius:8px;padding:6px 0;font-size:21px;letter-spacing:-.02em;font-weight:600;background:rgba(255,255,255,.06)}
+.dy span.lo{color:var(--red)}
+.dy span.at{background:var(--lime);color:#000}
+.dy span.st{background:var(--yel);color:#000}
+.dy span.e{background:none;color:var(--faint)}
+.dy span.x{background:none;color:var(--faint);font-size:15px;letter-spacing:0}
+.wk{font:800 38px "Inter Tight",sans-serif;justify-content:flex-end}
+.wk.at{color:var(--lime)}.wk.st{color:var(--yel)}.wk.z{color:var(--dim)}
+.mt{font:700 24px "Inter Tight",sans-serif;justify-content:flex-end}
+.mt small{font:600 13px Inter,sans-serif;color:var(--dim);margin-right:6px}
+.gl{flex-direction:column;align-items:stretch!important;justify-content:center;gap:7px;padding-left:14px}
+.gl .lab{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:17px;color:var(--dim);white-space:nowrap}
+.gl .lab b{color:var(--ink);font-weight:700}
+.tag{color:#000;border-radius:6px;padding:1px 8px;font-size:15px;font-weight:700}
+.tag.at{background:var(--lime)}.tag.st{background:var(--yel)}
+.bar{position:relative;height:12px;background:rgba(255,255,255,.12);border-radius:6px}
+.bar i{display:block;height:100%;border-radius:6px}
+.bar i.lo{background:var(--red)}.bar i.at{background:var(--lime)}.bar i.st{background:var(--yel)}
+.bar .tk{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:rgba(255,255,255,.8)}
+.msg{grid-column:1/-1;font:600 30px/1.4 Inter,sans-serif;color:var(--dim);padding:80px 20px;text-align:center}
+
+.side{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:20px;min-height:0}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.kpi{background:var(--panel);border-radius:16px;padding:12px 20px}
+.kpi .l{font-size:18px;color:var(--dim);font-weight:600}
+.kpi .big{font-size:46px;margin-top:4px}
+.kpi .s{font-size:17px;color:var(--dim);margin-top:4px}
+.kpi.hi .big{color:var(--lime)}
+.xp{display:grid;grid-template-columns:36px 118px 86px 96px minmax(0,1fr);column-gap:8px;align-items:center}
+.xp .row>div{height:44px}
+.xp .rk{font-size:28px}
+.xp .nm{font-size:27px}
+.xp .wk{font-size:34px}
+.xp .mt{font-size:22px}
+.days{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;align-items:end;flex:1;min-height:0}
+.days .c{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.days .v{font:700 24px "Inter Tight",sans-serif;margin-bottom:6px}
+.days .b{flex:none;width:100%;border-radius:4px 4px 0 0;background:rgba(255,255,255,.8)}
+.days .b.lo{background:var(--red)}.days .b.at{background:var(--lime)}.days .b.st{background:var(--yel)}
+.days .none .v{color:var(--faint)}
+.days .x .v{font:600 17px Inter,sans-serif}
+.days .n{font-size:19px;color:var(--dim);margin-top:8px}
+
+footer{display:flex;justify-content:space-between;gap:24px;font-size:17px;color:var(--dim)}
+footer #note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+footer .upd{flex:none;display:flex;align-items:center;gap:8px;white-space:nowrap}
+footer .upd i{width:10px;height:10px;border-radius:50%;background:var(--lime)}
+footer .upd.stale{color:var(--yel)} footer .upd.stale i{background:var(--yel)}
+footer .upd.old{color:var(--red)} footer .upd.old i{background:var(--red)}
+footer .upd.wait i{background:var(--faint)}
+
+/* ===== Phone: stack the board vertically at full width. The TV layout above is untouched. ===== */
+html.phone,html.phone body{height:auto;overflow:visible}
+html.phone body{overflow-x:hidden}
+.phone #stage{position:static;width:auto;height:auto;transform:none!important;display:flex;flex-direction:column;gap:14px;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.phone header{order:-2;flex-direction:column;align-items:flex-start;gap:6px;padding-bottom:12px}
+.phone header .kick{font-size:13px;margin-bottom:2px}
+.phone header h1{font-size:26px;line-height:1.15}
+.phone .clock{display:none}
+.phone main,.phone .side{display:contents}
+.phone .kpis{order:-1;gap:10px}
+.phone .card{padding:14px;border-radius:14px}
+.phone .card h2{font-size:20px;flex-wrap:wrap;white-space:normal;gap:2px 10px;margin-bottom:6px}
+.phone .card h2 small{font-size:13px}
+.phone .kpi{padding:10px 14px;border-radius:12px}
+.phone .kpi .l{font-size:13px}
+.phone .kpi .big{font-size:30px;margin-top:2px}
+.phone .kpi .s{font-size:12px;margin-top:2px}
+.phone .board,.phone .xp{display:block}
+.phone .board .hd{display:none}
+.phone .row{display:grid;column-gap:5px;row-gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+.phone .row:last-child{border-bottom:0}
+.phone .row>div,.phone .xp .row>div{height:auto;border-bottom:0}
+.phone .rk{grid-column:1;grid-row:1/span 3;font-size:22px;align-items:flex-start;padding-top:2px}
+.phone .board .row{grid-template-columns:28px repeat(6,minmax(0,1fr)) 72px}
+.phone .board .nm{grid-column:2/8;grid-row:1;font-size:20px}
+.phone .nm small{font-size:12px}
+.phone .board .wk{grid-column:8;grid-row:1;font-size:24px}
+.phone .board .dy{grid-row:2;flex-direction:column;align-items:stretch;gap:2px}
+.phone .dy::before{content:attr(data-d);font-size:10px;color:var(--faint);text-align:center}
+.phone .dy span{font-size:14px;padding:4px 0;border-radius:6px}
+.phone .dy span.x{font-size:10px;padding:6px 0}
+.phone .board .mt{grid-column:8;grid-row:2;font-size:15px}
+.phone .board .mt::before{content:"MTD";font:600 10px Inter,sans-serif;color:var(--dim);margin-right:4px}
+.phone .board .gl{grid-column:2/9;grid-row:3;padding-left:0;gap:5px}
+.phone .gl .lab{font-size:13px}
+.phone .tag{font-size:12px;padding:1px 6px}
+.phone .bar{height:8px}
+.phone .bar .tk{top:-3px;bottom:-3px}
+.phone .xp .row{grid-template-columns:28px minmax(0,1fr) auto auto}
+.phone .xp .rk{grid-row:1/span 2}
+.phone .xp .nm{grid-column:2;grid-row:1;font-size:20px}
+.phone .xp .wk{grid-column:3;grid-row:1;font-size:24px}
+.phone .xp .mt{grid-column:4;grid-row:1;font-size:15px}
+.phone .xp .gl{grid-column:2/5;grid-row:2;padding-left:0;gap:5px}
+.phone .days{flex:none;height:118px;gap:8px}
+.phone .days .v{font-size:15px;margin-bottom:4px}
+.phone .days .x .v{font-size:11px}
+.phone .days .n{font-size:12px;margin-top:4px}
+.phone .msg{font-size:18px;padding:30px 10px}
+.phone footer{flex-direction:column;align-items:flex-start;gap:6px;font-size:12px}
+.phone footer #note{white-space:normal;overflow:visible}
+</style>
+</head>
+<body>
+<div id="stage">
+  <header>
+    <div>
+      <div class="kick">Lewis Ford service · Technician flagged hours<span id="wk"></span></div>
+      <h1 id="headline">Technician flagged hours</h1>
+    </div>
+    <div class="clock"><div class="t" id="time"></div><div class="d" id="date"></div></div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Main shop <small id="mainNote">Ranked by week flagged hours</small></h2>
+      <div class="board" id="mainBoard"><div class="msg">Loading the latest hours…</div></div>
+    </section>
+    <div class="side">
+      <div class="kpis" id="kpis"></div>
+      <section class="card">
+        <h2>Express crew <small id="xpNote"></small></h2>
+        <div class="xp" id="xpBoard"></div>
+      </section>
+      <section class="card">
+        <h2>Shop hours by day <small id="dayNote"></small></h2>
+        <div class="days" id="days"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer><span id="note"></span><span class="upd wait" id="upd"><i></i><span id="updated">Waiting for data</span></span></footer>
+</div>
+
+<script>
+{
+/* ============ CONFIG — edit these ============ */
+const CONFIG = {
+  // Goals from the LFS hour board's colours: [at goal, super star]. Weekly goals count Mon–Fri hours only;
+  // daily colours apply Mon–Fri, as on the board.
+  goals: { main:[40,50], mainDay:[8,10], express:[35,42], shopDay:[136,170], shop:[855,1060] },
+  // Days the shop is closed: their cells read "Closed", and weekly goals shrink to the open weekdays
+  // (Christmas week has 3 of 5 open, so each weekly goal is 3/5 of normal).
+  closed: { "2026-12-24":"Christmas Eve", "2026-12-25":"Christmas", "2027-01-01":"New Year's Day" },
+  // Footer note about Tekion's December MTD, shown for weeks starting on or before "until"
+  mtdNote: { text:"MTD includes hours migrated at go-live", until:"2026-12-31" },
+  // The board shows a week from its Monday at 3 PM until the next Monday at 3 PM, by the shop's clock.
+  // Before 3 PM on Monday it shows last week as a recap.
+  week: { timeZone:"America/Chicago", switchHour:15 },
+  days: ["Mon","Tue","Wed","Thu","Fri","Sat"]
+};
+// Netlify: the board reads /api/board (the most recent weeks saved by the ingest function) and re-checks every few minutes.
+// Standalone file: data can be inlined as window.__INLINE_DATA__ and no fetching happens.
+const VIEW_KEY = new URLSearchParams(location.search).get("key");
+const FEED = { url:"/api/board" + (VIEW_KEY ? "?key=" + encodeURIComponent(VIEW_KEY) : ""), pollMinutes:5, staleHours:26, oldHours:50 };
+/* ============================================= */
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const r1 = v => { const x = Math.round((v + Math.sign(v)*1e-9)*10)/10; return x === 0 ? 0 : x; };
+const f1 = v => r1(v).toLocaleString("en-US",{minimumFractionDigits:1,maximumFractionDigits:1});
+const f2 = v => (Math.round(v*100)/100).toFixed(2);
+const fg = v => r1(v).toLocaleString("en-US",{maximumFractionDigits:1});
+const cap = s => s.charAt(0) + s.slice(1).toLowerCase();
+const and = a => a.length < 2 ? a.join("") : a.slice(0,-1).join(", ") + " & " + a[a.length-1];
+const tier = (v,[g,s]) => v >= s - 1e-9 ? "st" : v >= g - 1e-9 ? "at" : "lo";
+const pad = n => String(n).padStart(2,"0");
+const md = dt => dt.toLocaleDateString("en-US",{month:"short",day:"numeric"});
+const DAYS = CONFIG.days, GOAL = CONFIG.goals;
+const weekdays = DAYS.length - 1; // goals and colours count Mon–Fri; Saturday stays plain
+const iso = d => `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`;
+const hourLabel = h => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
+
+// Which week belongs on screen right now, by the shop's clock (CONFIG.week)
+function viewNow() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone:CONFIG.week.timeZone, year:"numeric", month:"numeric", day:"numeric", hour:"numeric", hourCycle:"h23", weekday:"short" })
+    .formatToParts(new Date()).map(x => [x.type, x.value]));
+  const sinceMon = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].indexOf(p.weekday);
+  // A Sunday belongs to the week starting tomorrow: once the shown week's Saturday has passed,
+  // the board presents the new (empty) week instead of last week's rows as the current week.
+  const monday = new Date(Date.UTC(+p.year, +p.month-1, +p.day - sinceMon + (p.weekday === "Sun" ? 7 : 0)));
+  const recap = sinceMon === 0 && +p.hour < CONFIG.week.switchHour;
+  const shown = new Date(monday); if (recap) shown.setUTCDate(shown.getUTCDate() - 7);
+  return { weekStart:iso(shown), thisMonday:iso(monday), recap };
+}
+
+let DATA = null, THROUGH = null, MODE = "current", WEEKS = {}, SHOWN = "";
+const INLINE = !!window.__INLINE_DATA__;
+
+function render(data, mode = "current") {
+  const MAIN = data.main || [], EXPRESS = data.express || [];
+  const recap = mode === "recap", empty = mode === "empty";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data.weekStart || "")) throw new Error("the upload has no week start date");
+
+  // Dates of this week, which of them are closed, and the weekly goals cut to the open weekdays
+  const [Y,M,D] = data.weekStart.split("-").map(Number);
+  const dates = DAYS.map((_,i) => new Date(Y, M-1, D+i));
+  const closed = dates.map(dt => CONFIG.closed[`${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())}`] || null);
+  const openDays = closed.slice(0,weekdays).filter(c=>!c).length;
+  const scale = openDays / weekdays;
+  const G = { ...GOAL, main:GOAL.main.map(v=>v*scale), express:GOAL.express.map(v=>v*scale), shop:GOAL.shop.map(v=>v*scale) };
+  const fri = dates[weekdays-1];
+  const weekLabel = `${md(dates[0])} – ${dates[0].getMonth()===fri.getMonth() ? fri.getDate() : md(fri)}`;
+
+  // Each row = the tech plus any helpers, added day by day; ties share a rank (as RANK does on the board)
+  const crew = t => [t, ...(t.with || [])];
+  const daysOf = t => DAYS.map((_,i) => { const v = crew(t).map(m=>m.d?.[i]).filter(x=>x!=null); return v.length ? v.reduce((a,b)=>a+b,0) : null; });
+  const rankIt = arr => {
+    const s = arr.map(t => { const d = daysOf(t); return {...t, days:d, wk:d.reduce((a,b)=>a+(b||0),0), mf:d.slice(0,weekdays).reduce((a,b)=>a+(b||0),0), mt:crew(t).reduce((a,m)=>a+(m.mtd||0),0)}; }).sort((a,b)=>b.wk-a.wk);
+    s.forEach(t => { t.rk = 1 + s.filter(o => o.wk > t.wk + 1e-9).length; });
+    return s;
+  };
+  const main = rankIt(MAIN), xp = rankIt(EXPRESS);
+  const anyHours = [...main, ...xp].some(t => Math.abs(t.wk) > 1e-9);   // no hours yet: no ranks
+  const hasMtd = [...MAIN, ...EXPRESS].flatMap(crew).some(m => m.mtd != null);
+
+  const cell = (t,v,i) => {
+    if (v==null) return `<div class="dy" data-d="${DAYS[i]}">${closed[i] ? `<span class="x">Closed</span>` : `<span class="e">–</span>`}</div>`;
+    const parts = crew(t).filter(m=>m.d?.[i]!=null);
+    const tip = parts.length > 1 ? parts.map(m=>`${cap(m.n)} ${f2(m.d[i])}`).join(" + ") : `${f2(v)} hrs`;
+    return `<div class="dy" data-d="${DAYS[i]}" title="${esc(DAYS[i] + ": " + tip)}"><span class="${i < weekdays && !closed[i] ? tier(v,GOAL.mainDay) : ""}">${f1(v)}</span></div>`;
+  };
+  const goalCell = (hrs,[g,s]) => {
+    const k = tier(hrs,[g,s]);
+    const lab = k==="st" ? `<span class="tag st">Super star</span>` : k==="at" ? `<span class="tag at">At goal</span>` : `<span><b>${f1(g-hrs)}</b> ${recap ? "short" : "to goal"}</span>`;
+    return `<div class="lab">${lab}</div>
+      <div class="bar"><i class="${k}" style="width:${Math.max(0,Math.min(100,hrs/s*100)).toFixed(1)}%"></i><span class="tk" style="left:${(g/s*100).toFixed(1)}%"></span></div>`;
+  };
+  const wkCell = (t,goal) => `<div class="wk ${t.wk < 1e-9 ? "z" : tier(t.mf,goal)}" title="Week: ${f2(t.wk)} hrs · Mon–Fri: ${f2(t.mf)} hrs">${f1(t.wk)}</div>`;
+  const mtCell = (t,label) => {
+    const tip = crew(t).filter(m=>m.mtd!=null).map(m=>`${cap(m.n)} ${f2(m.mtd)}`).join(" + ");
+    return `<div class="mt" title="${esc("Month to date: " + (tip || "none"))}">${label ? "<small>MTD</small>" : ""}${hasMtd ? f1(t.mt) : "–"}</div>`;
+  };
+
+  $("mainBoard").innerHTML = main.length ?
+    `<div class="hd">#</div><div class="hd l">Technician</div>` +
+    DAYS.map((d,i)=>`<div class="hd${closed[i] ? " x" : ""}">${d}</div>`).join("") +
+    `<div class="hd r">Week</div><div class="hd r">MTD</div><div class="hd l" style="padding-left:14px">Goal · Mon–Fri</div>` +
+    main.map(t=>`<div class="row${anyHours && t.rk<=3?" top":""}">
+      <div class="rk">${anyHours ? t.rk : "–"}</div>
+      <div class="nm">${esc(t.n)}${t.with?.length?`<small>incl. ${esc(and(t.with.map(m=>m.n)))}</small>`:""}</div>
+      ${t.days.map((v,i)=>cell(t,v,i)).join("")}
+      ${wkCell(t,G.main)}
+      ${mtCell(t)}
+      <div class="gl">${goalCell(t.mf,G.main)}</div>
+    </div>`).join("")
+    : `<div class="msg">No main shop rows in the latest upload.</div>`;
+
+  $("xpBoard").innerHTML = xp.map(t=>`<div class="row${anyHours && t.rk===1?" top":""}">
+      <div class="rk">${anyHours ? t.rk : "–"}</div><div class="nm">${esc(t.n)}</div>
+      ${wkCell(t,G.express)}${mtCell(t,true)}<div class="gl">${goalCell(t.mf,G.express)}</div>
+    </div>`).join("");
+
+  // Shop totals: every row on the board, helpers and express included
+  const shopDay = DAYS.map((_,i) => {
+    const v = [...MAIN, ...EXPRESS].flatMap(crew).map(m=>m.d?.[i]).filter(x=>x!=null);
+    return v.length ? v.reduce((a,b)=>a+b,0) : null;
+  });
+  const shown = shopDay.filter(v=>v!=null);
+  const shopWk = shown.reduce((a,b)=>a+b,0);
+  const shopMF = shopDay.slice(0,weekdays).reduce((a,b)=>a+(b||0),0);
+  const shopMtd = [...main, ...xp].reduce((a,t)=>a+t.mt,0);
+  const last = shopDay.reduce((k,v,i)=>v==null?k:i,-1);
+  const bestI = shown.length ? shopDay.indexOf(Math.max(...shown)) : -1;
+  const [sg, ss] = G.shop;
+  const goalSpan = openDays < weekdays ? `${openDays} open days` : "Mon – Fri";
+  const bestTier = bestI >= 0 && bestI < weekdays ? tier(shopDay[bestI],GOAL.shopDay) : "";
+
+  const span = last > 0 ? `${DAYS[0]} – ${DAYS[last]}` : DAYS[0];
+  const goalTile = shopMF < sg ? {l: recap ? "Short of shop goal" : "Hours to shop goal", v:f1(sg-shopMF), s:`Goal ${fg(sg)} · ${goalSpan}`}
+                               : {l:"Over shop goal by", v:f1(shopMF-sg), s:shopMF >= ss ? "Super star week" : `Goal ${fg(sg)} · ${goalSpan}`};
+  const bestTile = bestI >= 0 ? {l:"Best day", v:f1(shopDay[bestI]), s:`${DAYS[bestI]}${bestTier==="st" ? " · super star day" : bestTier==="at" ? " · at goal" : ""}`}
+                              : {l:"Best day", v:"–", s:"No hours yet"};
+  const atGoal = main.filter(t=>tier(t.mf,G.main)!=="lo").length + xp.filter(t=>tier(t.mf,G.express)!=="lo").length;
+  const stars = main.filter(t=>tier(t.mf,G.main)==="st").length + xp.filter(t=>tier(t.mf,G.express)==="st").length;
+  $("kpis").innerHTML = (recap ? [
+    {l:"Shop hours last week", v:f1(shopWk), s: last >= 0 ? span : "No hours", hi:true},
+    goalTile, bestTile,
+    {l:"At goal or better", v:String(atGoal), s:`of ${main.length + xp.length}${stars ? ` · ${stars} super star${stars > 1 ? "s" : ""}` : ""}`}
+  ] : [
+    {l:"Shop hours this week", v:f1(shopWk), s: last >= 0 ? `${span}${last < DAYS.length-1 ? " so far" : ""}` : "No hours yet", hi:true},
+    {l:"Month to date", v: hasMtd ? f1(shopMtd) : "–", s: hasMtd ? `${data.mtdLabel || "This month"} · from Tekion` : empty ? "Waiting for this week’s first upload" : "Not in this upload"},
+    goalTile, bestTile
+  ]).map(k=>`<div class="kpi${k.hi?" hi":""}"><div class="l">${k.l}</div><div class="big">${k.v}</div><div class="s">${k.s}</div></div>`).join("");
+
+  const dMax = Math.max(...shown, GOAL.shopDay[1]);
+  $("days").innerHTML = shopDay.map((v,i)=> v==null
+    ? `<div class="c none${closed[i] ? " x" : ""}"><div class="v">${closed[i] ? "Closed" : "–"}</div><div class="n">${DAYS[i]}</div></div>`
+    : `<div class="c" title="${DAYS[i]}: ${f2(v)} hrs"><div class="v">${f1(v)}</div><div class="b ${i < weekdays && !closed[i] ? tier(v,GOAL.shopDay) : ""}" style="height:${Math.max(4,v/dMax*72).toFixed(0)}px"></div><div class="n">${DAYS[i]}</div></div>`
+  ).join("");
+
+  const short = openDays < weekdays ? ` · ${openDays}-day week` : "";
+  $("mainNote").textContent = `Ranked by week hours · goal ${fg(G.main[0])} · super star ${fg(G.main[1])}${short}`;
+  $("xpNote").textContent = `Goal ${fg(G.express[0])} · super star ${fg(G.express[1])}`;
+  $("dayNote").textContent = `Goal ${GOAL.shopDay[0]} · super star ${GOAL.shopDay[1]}`;
+
+  const leads = main.filter(t=>t.rk===1 && t.wk > 1e-9);
+  const who = leads.map(t=>`<b>${esc(cap(t.n))}</b>`).join(" and ");
+  $("headline").innerHTML = empty ? "New week · no hours posted yet"
+    : !leads.length ? "Technician flagged hours"
+    : recap ? `${who} finished last week on top with ${f1(leads[0].wk)} hours`
+    : `${who} ${leads.length>1?"lead":"leads"} the shop with ${f1(leads[0].wk)} hours this week`;
+  const holidays = closed.filter(Boolean);
+  $("wk").textContent = ` · Week of ${weekLabel}` + (recap ? " · Recap" : "") + (holidays.length ? ` · Closed ${and(holidays)}` : "");
+  $("note").textContent = `Gold = super star · Green = at goal · Red = under goal · Days: goal ${GOAL.mainDay[0]}, super star ${GOAL.mainDay[1]}` +
+    (hasMtd && CONFIG.mtdNote && data.weekStart <= CONFIG.mtdNote.until ? ` · ${CONFIG.mtdNote.text}` : "");
+  THROUGH = last >= 0 ? `${DAYS[last]} ${dates[last].getMonth()+1}/${dates[last].getDate()}` : null;
+  DATA = data; MODE = mode;
+  freshness();
+}
+
+// Updated pill: green dot when fresh, yellow when older than staleHours, red when older than oldHours.
+function freshness(){
+  const el = $("upd"), txt = $("updated");
+  if (!DATA) return;
+  el.classList.remove("wait","stale","old");
+  if (MODE === "recap") { txt.textContent = `Last week’s recap · this week’s board starts at ${hourLabel(CONFIG.week.switchHour)}`; return; }
+  if (MODE === "empty") { el.classList.add("wait"); txt.textContent = "Waiting for this week’s first upload"; return; }
+  if (INLINE) { txt.textContent = "Snapshot" + (THROUGH ? ` · hours through ${THROUGH}` : ""); return; }
+  const ref = DATA.asOf || DATA.receivedAt;   // age of the data itself, not of the upload
+  const t = ref ? new Date(ref) : null;
+  const hrs = t ? (Date.now()-t.getTime())/36e5 : 0;
+  el.classList.remove("wait");
+  el.classList.toggle("stale", hrs>=FEED.staleHours && hrs<FEED.oldHours);
+  el.classList.toggle("old", hrs>=FEED.oldHours);
+  const when = t ? t.toLocaleString("en-US",{weekday:"short",hour:"numeric",minute:"2-digit"}) : "";
+  txt.textContent = (hrs>=FEED.staleHours ? "Data delayed · updated " : "Updated ") + when + (THROUGH ? ` · hours through ${THROUGH}` : "");
+}
+function showMsg(text){
+  $("mainBoard").innerHTML = `<div class="msg">${esc(text)}</div>`;
+  $("updated").textContent = "Waiting for data";
+}
+
+// Pick the week for the clock (see CONFIG.week) and draw it if anything changed.
+// Last week shows as a recap until 3 PM Monday; a week with no upload yet shows the roster with blank days.
+const blank = (src, weekStart) => {
+  const b = p => ({ n:p.n, d:DAYS.map(() => null), mtd:null });
+  return { weekStart, mtdLabel:null, main:(src.main || []).map(t => ({ ...b(t), ...(t.with?.length ? { with:t.with.map(b) } : {}) })), express:(src.express || []).map(b) };
+};
+function show(){
+  const have = Object.keys(WEEKS).filter(w => /^\d{4}-\d{2}-\d{2}$/.test(w)).sort();
+  if (!have.length) return;
+  const v = viewNow();
+  let ws = v.weekStart, mode = v.recap ? "recap" : "current";
+  if (v.recap && !WEEKS[ws]) { ws = v.thisMonday; mode = "current"; }   // nothing to recap: show this week
+  let data = WEEKS[ws];
+  if (!data) { data = blank(WEEKS[have.filter(w => w < ws).pop() || have[have.length-1]], ws); mode = "empty"; }
+  const sig = [mode, ws, data.receivedAt, data.asOf].join("|");
+  if (sig === SHOWN) return;
+  try { render(data, mode); SHOWN = sig; } catch (err) { if (!DATA) showMsg("The latest upload couldn’t be shown: " + err.message + "."); }
+}
+
+async function getJSON(u){ const r = await fetch(u+(u.includes("?")?"&":"?")+"t="+Date.now(),{cache:"no-store"}); if(!r.ok) throw new Error(r.status); return r.json(); }
+async function poll(){
+  try{
+    const d = await getJSON(FEED.url);
+    if (d && (d.weeks || d.main)) { WEEKS = d.weeks && Object.keys(d.weeks).length ? d.weeks : { [d.weekStart]: d }; show(); }
+  }catch(e){
+    if (!DATA) showMsg(String(e.message)==="401" ? (VIEW_KEY ? "This board link’s key doesn’t match the site’s BOARD_VIEW_KEY." : "This board link is missing its view key. Add ?key=… to the end of the address.") : "Waiting for the first data upload…");
+  }
+  freshness();
+}
+
+const tick = () => {
+  const n = new Date();
+  $("time").textContent = n.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
+  $("date").textContent = n.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
+};
+tick(); setInterval(tick, 15000);
+
+if (INLINE) { const d = window.__INLINE_DATA__; WEEKS = d.weeks || { [d.weekStart]: d }; show(); }
+else { poll(); setInterval(poll, FEED.pollMinutes*60000); }
+setInterval(() => { show(); freshness(); }, 30000);   // flips to the new week at 3 PM Monday without a reload
+
+// Reload once a day at 4 AM so the TVs pick up any change to this page
+const now = new Date(), next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (now.getHours() >= 4 ? 1 : 0), 4, 0, 0);
+setTimeout(() => location.reload(), next - now);
+
+const st = $("stage");
+// Phones and other small screens get the stacked layout; TVs get the 1920×1080 board scaled to fit
+const PHONE = matchMedia("(max-width: 900px), (max-height: 500px), (hover: none) and (pointer: coarse) and (max-width: 1600px)");
+const fit = () => {
+  const phone = PHONE.matches;
+  document.documentElement.classList.toggle("phone", phone);
+  if (phone) { st.style.transform = ""; return; }
+  const s = Math.min(innerWidth/1920, innerHeight/1080);
+  st.style.transform = `translate(-50%,-50%) scale(${s})`;
+};
+const ro = new ResizeObserver(fit); ro.observe(document.documentElement); PHONE.addEventListener("change", fit); fit();
+}
+</script>
+</body>
+</html>
