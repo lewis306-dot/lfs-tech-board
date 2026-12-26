@@ -12,7 +12,7 @@ const KEEP_WEEKS = 3;                 // weeks sent to the board (this week, las
 export async function ingest(req, store, envToken) {
   if (req.method !== 'POST') return json({ ok: false, error: 'Use POST.' }, 405);
   // Token model (fixed Dec 26, 2026 after repeated 401s): the LIVE token is
-  // stored in Blobs under 'ingest-token' and read fresh on every request, so
+  // stored in Blobs un der 'ingest-token' and read fresh on every request, so
   // changing it never needs a redeploy. The INGEST_TOKEN env var is the MASTER
   // token: a deployed function only sees the env value from its last deploy,
   // so the env var alone went stale whenever the token was edited in Netlify
